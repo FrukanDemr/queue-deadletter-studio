@@ -1,0 +1,26 @@
+{
+  "name": "queue-deadletter-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local-first DLQ triage and replay UI for Kafka, RabbitMQ, and Redis Streams",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "seed": "node scripts/seed-local.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "amqplib": "^0.10.8",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "kafkajs": "^2.2.4",
+    "redis": "^4.7.0"
+  },
+  "devDependencies": {
+    "supertest": "^7.1.4"
+  }
+}

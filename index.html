@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d141c">
+  <title>Queue &amp; DLQ Doctor — Dead-letter operations</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <svg class="svg-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 5.5h16l1.5 10v3H2.5v-3L4 5.5Z"/><path d="M3 14h5l1.5 2h5L16 14h5"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.5-3"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M8 7v5M16 7v5M6 12h12v1a6 6 0 0 1-6 6v2M9 4v3M15 4v3"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h7M15 6h5M4 12h3M11 12h9M4 18h9M17 18h3"/><circle cx="13" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="18" r="2"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 18v3h16v-3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+    <symbol id="i-ellipsis" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4.5 1.8c-1 .9-2 1.2-2 2.7M12 17h.01"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 7v5l-4 2v-7L4 5Z"/></symbol>
+  </svg>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#dashboard" aria-label="Queue Doctor home">
+        <span class="brand-mark"><svg viewBox="0 0 32 32"><path d="M4 17h6l3-8 5 15 3-7h7"/></svg></span>
+        <span class="brand-copy"><strong>queue<span>doctor</span></strong><small>MESSAGING OPERATIONS</small></span>
+      </a>
+      <div class="workspace-switcher">
+        <span class="workspace-avatar">A</span><span class="workspace-label"><b>Local workspace</b><small>Queue operations</small></span><span class="switch-caret">⌄</span>
+      </div>
+      <div class="side-label">WORKSPACE</div>
+      <nav class="main-nav" aria-label="Main navigation">
+        <button class="nav-link active" data-page="dashboard"><svg><use href="#i-grid"/></svg><span>Overview</span></button>
+        <button class="nav-link" data-page="explorer"><svg><use href="#i-inbox"/></svg><span>Dead-letter queue</span><span class="nav-count" id="navCount">247</span></button>
+        <button class="nav-link" data-page="replays"><svg><use href="#i-rotate"/></svg><span>Replay jobs</span><span class="nav-count nav-count-muted" id="replayCount">3</span></button>
+        <button class="nav-link" data-page="connections"><svg><use href="#i-plug"/></svg><span>Connectors</span><span class="nav-dot"></span></button>
+        <button class="nav-link" data-page="rules"><svg><use href="#i-sliders"/></svg><span>Masking rules</span></button>
+      </nav>
+      <div class="side-divider"></div>
+      <div class="side-label">SAVED VIEWS <button class="mini-add" aria-label="Add saved view">+</button></div>
+      <button class="saved-view"><span class="saved-dot dot-red"></span>Needs attention<span class="saved-num">12</span></button>
+      <button class="saved-view"><span class="saved-dot dot-amber"></span>Retryable<span class="saved-num">89</span></button>
+      <button class="saved-view"><span class="saved-dot dot-blue"></span>Order pipeline<span class="saved-num">34</span></button>
+      <div class="sidebar-bottom">
+        <div class="sidebar-health"><span class="pulse-dot" id="healthPulse"></span><span><b id="workspaceHealth">Demo environment</b><small id="workspaceHealthDetail">No broker connected</small></span><svg><use href="#i-chevron"/></svg></div>
+        <button class="help-link"><svg><use href="#i-help"/></svg>Docs &amp; support</button>
+        <div class="user-profile"><span class="user-avatar">QD</span><span class="user-copy"><b>Local operator</b><small>Queue Doctor</small></span><svg><use href="#i-ellipsis"/></svg></div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="breadcrumbs"><span>Workspace</span><svg><use href="#i-chevron"/></svg><b id="breadcrumbPage">Overview</b><span class="env-pill" id="envPill"><i></i> demo</span></div>
+        <div class="top-actions">
+          <span class="updated-label" id="modeLabel"><span class="live-pulse"></span><span id="modeText">Demo · sample data</span></span><button class="icon-button" id="refreshBtn" aria-label="Refresh broker data" title="Refresh broker data"><svg><use href="#i-activity"/></svg></button>
+          <button class="icon-button notification-button" aria-label="Notifications"><svg><use href="#i-bell"/></svg><i></i></button>
+          <span class="top-divider"></span>
+          <button class="avatar-small" aria-label="Profile">QD</button>
+        </div>
+      </header>
+
+      <div class="content-wrap">
+        <section class="view active" id="view-dashboard">
+          <div class="page-heading">
+            <div><div class="eyebrow"><span class="eyebrow-line"></span> QUEUE HEALTH</div><h1>Dead-letter overview</h1><p class="page-subtitle" id="dashboardSubtitle">Illustrative sample data. Connect a broker to load a live snapshot.</p></div>
+            <div class="heading-actions"><div class="select-wrap"><svg><use href="#i-clock"/></svg><select id="timeRange" aria-label="Time range"><option>Last 24 hours</option><option>Last 7 days</option><option>Last 30 days</option></select><span class="select-caret">⌄</span></div><button class="button button-secondary" id="exportBtn"><svg><use href="#i-download"/></svg> Export</button><button class="button button-primary" id="replayTopBtn"><svg><use href="#i-rotate"/></svg> Replay selected <kbd id="selectedCount">0</kbd></button></div>
+          </div>
+          <div class="notice-banner" id="attentionNotice"><span class="notice-icon"><svg><use href="#i-activity"/></svg></span><div><b>Illustrative demo alert</b><span>payments.retry is an example; these are not live broker alerts.</span></div><button data-open-group="Authorization timeout">Review queue <svg><use href="#i-chevron"/></svg></button><button class="notice-dismiss" aria-label="Dismiss notice"><svg><use href="#i-x"/></svg></button></div>
+          <div class="metric-grid">
+            <article class="metric-card"><div class="metric-top"><span id="metricDlqTitle">Messages in DLQ</span><span class="metric-icon icon-coral"><svg><use href="#i-inbox"/></svg></span></div><div class="metric-value"><span id="metricDlq">1,284</span></div><div class="metric-foot"><span id="metricDlqFoot">Demo aggregate · 1,284 messages</span><span class="spark coral-spark"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div></article>
+            <article class="metric-card"><div class="metric-top"><span>Root causes identified</span><span class="metric-icon icon-violet"><svg><use href="#i-search"/></svg></span></div><div class="metric-value"><span id="metricGroupCount">8</span></div><div class="metric-foot"><span id="metricGroupFoot">Demo sample · 3 brokers</span><span class="metric-mini"><b id="metricAutoCount">6</b> grouped <i></i></span></div></article>
+            <article class="metric-card"><div class="metric-top"><span>Retryable (heuristic)</span><span class="metric-icon icon-mint"><svg><use href="#i-check"/></svg></span></div><div class="metric-value"><span id="metricRetryPercent">72.3</span><span class="metric-unit">%</span></div><div class="metric-foot"><span id="metricRetryFoot">929 retryable · heuristic</span><span class="progress-track"><i id="retryProgress" style="width:72.3%"></i></span></div></article>
+            <article class="metric-card"><div class="metric-top"><span>Replay success rate</span><span class="metric-icon icon-blue"><svg><use href="#i-rotate"/></svg></span></div><div class="metric-value"><span id="metricReplayRate">96.8</span><span class="metric-unit">%</span></div><div class="metric-foot"><span id="metricReplayFoot">Demo jobs · local history</span><span class="metric-mini"><b id="metricReplayCount">184</b> copied <i></i></span></div></article>
+          </div>
+          <div class="overview-grid">
+            <section class="panel causes-panel">
+              <div class="panel-heading"><div><h2>Root cause clusters</h2><p id="causeDescription">Demo samples grouped by provided cause</p></div><button class="text-button" data-page="explorer">View all <svg><use href="#i-chevron"/></svg></button></div>
+              <div class="cause-list" id="causeList"></div>
+              <button class="panel-footer-link" data-page="explorer" id="exploreFooter">Explore all sample messages <svg><use href="#i-chevron"/></svg></button>
+            </section>
+            <section class="panel trend-panel">
+              <div class="panel-heading"><div><h2>DLQ volume</h2><p id="chartSubtitle">Illustrative sample trend · not broker telemetry <span class="chart-legend"><i></i> Failed <i class="legend-replayed"></i> Replayed</span></p></div><button class="icon-button small-more" aria-label="More chart options"><svg><use href="#i-ellipsis"/></svg></button></div>
+              <div class="chart-summary"><strong id="chartMetric">1,284</strong><span class="chart-delta" id="chartDelta">sample</span><small id="chartMetricLabel">messages</small></div>
+              <div class="chart-box" id="chartBox"><div class="chart-y-axis"><span>120</span><span>80</span><span>40</span><span>0</span></div><svg class="trend-chart" viewBox="0 0 600 160" preserveAspectRatio="none" aria-label="Dead-letter volume trend chart"><defs><linearGradient id="areaFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff7468" stop-opacity=".18"/><stop offset="1" stop-color="#ff7468" stop-opacity="0"/></linearGradient></defs><path class="chart-gridline" d="M0 15H600M0 57H600M0 99H600M0 141H600"/><path class="area-path" d="M0 117 C28 110 32 104 58 108 S91 91 116 99 S143 109 166 88 S195 96 218 82 S250 103 275 75 S307 83 329 70 S360 86 383 59 S416 70 440 50 S468 78 492 47 S522 54 549 31 S581 46 600 17 V160 H0Z"/><path class="line-path" d="M0 117 C28 110 32 104 58 108 S91 91 116 99 S143 109 166 88 S195 96 218 82 S250 103 275 75 S307 83 329 70 S360 86 383 59 S416 70 440 50 S468 78 492 47 S522 54 549 31 S581 46 600 17"/><path class="replay-path" d="M0 137 C30 132 38 138 62 130 S100 137 124 127 S164 137 190 126 S230 132 255 122 S297 133 324 117 S363 126 388 116 S427 123 452 110 S490 118 518 103 S558 113 600 92"/><circle class="chart-point" cx="549" cy="31" r="4"/></svg><div class="chart-x-axis"><span>12 AM</span><span>4 AM</span><span>8 AM</span><span>12 PM</span><span>4 PM</span><span>8 PM</span><span>Now</span></div></div>
+              <div class="chart-live-note" id="chartLiveNote" hidden>Historical broker telemetry is not collected. This view only has the current bounded message snapshot.</div><div class="chart-foot"><span><i class="foot-dot coral-dot"></i>Illustrative peak</span><span class="chart-foot-sep"></span><span id="chartFootNote">Demo series · no live metrics</span><button class="chart-link" data-page="explorer">Inspect <svg><use href="#i-chevron"/></svg></button></div>
+            </section>
+          </div>
+          <section class="panel messages-panel">
+            <div class="panel-heading messages-heading"><div><h2><span id="messagePanelTitle">Recent dead-letter messages</span> <span class="heading-count" id="messageTotal">0</span></h2><p>Inspect, triage and safely replay failed messages</p></div><button class="button button-quiet" data-page="explorer">Open explorer <svg><use href="#i-chevron"/></svg></button></div>
+            <div class="table-toolbar"><div class="search-box"><svg><use href="#i-search"/></svg><input id="searchInput" type="search" placeholder="Search message ID, topic, error…" autocomplete="off"><kbd>⌘ K</kbd></div><div class="toolbar-filters"><label class="filter-select"><svg><use href="#i-filter"/></svg><select id="brokerFilter"><option value="all">All brokers</option><option value="Kafka">Kafka</option><option value="RabbitMQ">RabbitMQ</option><option value="Redis Streams">Redis Streams</option></select></label><label class="filter-select"><select id="statusFilter"><option value="all">All statuses</option><option value="retryable">Retryable</option><option value="blocked">Blocked</option><option value="replayed">Replayed</option></select><span class="select-caret">⌄</span></label><button class="filter-icon-btn" aria-label="More filters"><svg><use href="#i-sliders"/></svg></button></div></div>
+            <div class="table-scroll"><table class="message-table"><thead><tr><th class="check-col"><input type="checkbox" id="selectAll" aria-label="Select all visible"></th><th>MESSAGE / TOPIC</th><th>BROKER</th><th>ROOT CAUSE</th><th>ATTEMPTS</th><th>FIRST SEEN</th><th>STATUS</th><th></th></tr></thead><tbody id="messageRows"></tbody></table></div>
+            <div class="table-pagination"><span id="tableShowing">Showing 0 messages</span><div><button class="pagination-btn" disabled>‹</button><span class="page-current">1</span><button class="pagination-btn">›</button></div></div>
+          </section>
+          <footer class="page-footer"><span>Queue Doctor <b>v1.0.0</b> · <span id="footerMode">Demo data</span></span><span><i class="footer-dot" id="footerDot"></i> <span id="footerStatus">No broker connected · sample rows</span></span><a href="#" id="readmeLink">How this demo works <svg><use href="#i-chevron"/></svg></a></footer>
+        </section>
+
+        <section class="view" id="view-explorer">
+          <div class="page-heading simple-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> MESSAGE TRIAGE</div><h1>Dead-letter queue</h1><p class="page-subtitle">Search across brokers, inspect payloads and apply safe replay rules.</p></div><div class="heading-actions"><button class="button button-secondary" id="importBtn"><svg><use href="#i-plus"/></svg> Import JSON</button><button class="button button-primary" id="explorerReplayBtn"><svg><use href="#i-rotate"/></svg> Replay selected <kbd class="kbd-dark" id="explorerSelectedCount">0</kbd></button></div></div>
+          <div class="explorer-stats"><div><b id="explorerAll">1,284</b><span>Total messages</span></div><div><b class="text-mint" id="explorerRetryable">929</b><span>Retryable</span></div><div><b class="text-coral" id="explorerBlocked">355</b><span>Blocked</span></div><div><b id="explorerGroups">8</b><span>Root cause groups</span></div></div>
+          <section class="panel explorer-panel"><div class="table-toolbar explorer-toolbar"><div class="search-box"><svg><use href="#i-search"/></svg><input id="explorerSearch" type="search" placeholder="Search message ID, topic, trace ID…" autocomplete="off"></div><div class="toolbar-filters"><label class="filter-select"><svg><use href="#i-filter"/></svg><select id="explorerBrokerFilter"><option value="all">All brokers</option><option value="Kafka">Kafka</option><option value="RabbitMQ">RabbitMQ</option><option value="Redis Streams">Redis Streams</option></select></label><label class="filter-select"><select id="explorerStatusFilter"><option value="all">All statuses</option><option value="retryable">Retryable</option><option value="blocked">Blocked</option><option value="replayed">Replayed</option></select><span class="select-caret">⌄</span></label><button class="button button-secondary" id="explorerExport"><svg><use href="#i-download"/></svg> Export</button></div></div><div class="table-scroll explorer-scroll"><table class="message-table"><thead><tr><th class="check-col"><input type="checkbox" id="explorerSelectAll" aria-label="Select all visible"></th><th>MESSAGE / TOPIC</th><th>BROKER</th><th>ROOT CAUSE</th><th>ATTEMPTS</th><th>FIRST SEEN</th><th>STATUS</th><th></th></tr></thead><tbody id="explorerRows"></tbody></table></div><div class="table-pagination"><span id="explorerShowing">Showing 0 messages</span><div><button class="pagination-btn" disabled>‹</button><span class="page-current">1</span><button class="pagination-btn">›</button></div></div></section>
+          <footer class="page-footer"><span>Queue Doctor <b>v1.0.0</b> · <span class="footerModeMirror">Demo data</span></span><span><i class="footer-dot"></i> <span class="footerStatusMirror">No broker connected · sample rows</span></span></footer>
+        </section>
+
+        <section class="view" id="view-replays">
+          <div class="page-heading simple-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> DELIVERY OPERATIONS</div><h1>Replay jobs</h1><p class="page-subtitle" id="replaySubtitle">Track broker replay copies and their outcomes.</p></div><div class="heading-actions"><button class="button button-secondary" id="replayExport"><svg><use href="#i-download"/></svg> Export log</button></div></div>
+          <div class="replay-summary-grid"><article class="summary-card"><span>Jobs in history</span><b id="jobsToday">3</b><small>across all brokers</small></article><article class="summary-card"><span>Messages replayed</span><b id="replayedTotal">184</b><small>local history</small></article><article class="summary-card"><span>Success rate</span><b class="text-mint" id="jobSuccessRate">—</b><small>from this app session</small></article><article class="summary-card"><span>In progress</span><b class="text-blue" id="jobInProgress">0</b><small>active operations</small></article></div>
+          <section class="panel jobs-panel"><div class="panel-heading"><div><h2>Recent replay jobs</h2><p>Latest replay runs across configured queues</p></div><label class="filter-select"><select id="jobFilter"><option value="all">All outcomes</option><option value="completed">Completed</option><option value="running">Running</option><option value="failed">Failed</option></select><span class="select-caret">⌄</span></label></div><div class="jobs-list" id="jobsList"></div></section>
+          <div class="info-note"><span>i</span><div><b>Replay copies preserve the source DLQ entries.</b><p>Configure explicit destination mappings. Writes occur only after confirmation; successful publishes do not delete or acknowledge the original DLQ message.</p></div></div>
+        </section>
+
+        <section class="view" id="view-connections">
+          <div class="page-heading simple-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> INFRASTRUCTURE</div><h1>Connectors</h1><p class="page-subtitle">Connection state comes from the local server and its configured broker adapters.</p></div><div class="heading-actions"><button class="button button-primary" id="addConnector"><svg><use href="#i-plus"/></svg> Setup instructions</button></div></div>
+          <div class="connector-notice"><span class="connector-notice-icon">!</span><div><b>Connector settings are read from the local server environment</b><p>Copy <code>.env.example</code> to <code>.env</code>, set broker addresses and explicit replay mappings, then restart the server. Credentials stay server-side.</p></div></div>
+          <div class="connector-grid">
+            <article class="connector-card"><div class="connector-card-top"><span class="broker-logo kafka-logo">K</span><span class="connector-status status-demo" id="connectorKafkaStatus"><i></i> Not configured</span></div><h2>Apache Kafka</h2><p>Topics, consumer groups and dead-letter topics for Kafka clusters.</p><div class="connector-meta"><span>Cluster alias</span><b id="kafkaAlias">Not configured</b></div><div class="connector-meta"><span>Queues monitored</span><b id="kafkaTargetCount">0 topics</b></div><button class="button button-secondary connector-setup" data-connector="Kafka">Configure adapter <svg><use href="#i-chevron"/></svg></button></article>
+            <article class="connector-card"><div class="connector-card-top"><span class="broker-logo rabbit-logo">R</span><span class="connector-status status-demo" id="connectorRabbitStatus"><i></i> Not configured</span></div><h2>RabbitMQ</h2><p>Dead-letter exchanges and queues with retry and routing metadata.</p><div class="connector-meta"><span>Cluster alias</span><b id="rabbitAlias">Not configured</b></div><div class="connector-meta"><span>Queues monitored</span><b id="rabbitTargetCount">0 queues</b></div><button class="button button-secondary connector-setup" data-connector="RabbitMQ">Configure adapter <svg><use href="#i-chevron"/></svg></button></article>
+            <article class="connector-card"><div class="connector-card-top"><span class="broker-logo redis-logo">R</span><span class="connector-status status-demo" id="connectorRedisStatus"><i></i> Not configured</span></div><h2>Redis Streams</h2><p>Pending entries, consumer lag and stream delivery failures.</p><div class="connector-meta"><span>Cluster alias</span><b id="redisAlias">Not configured</b></div><div class="connector-meta"><span>Queues monitored</span><b id="redisTargetCount">0 streams</b></div><button class="button button-secondary connector-setup" data-connector="Redis Streams">Configure adapter <svg><use href="#i-chevron"/></svg></button></article>
+          </div>
+          <div class="info-note"><span>i</span><div><b>Adapters use non-destructive reads.</b><p>Kafka offsets are not committed; RabbitMQ inspection requeues read messages; Redis uses XREVRANGE. Replay publishes a copy to the mapped target and leaves the original entry intact.</p></div></div>
+        </section>
+
+        <section class="view" id="view-rules">
+          <div class="page-heading simple-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> DATA SAFETY</div><h1>Payload masking</h1><p class="page-subtitle">Control what sensitive values are hidden in the message inspector.</p></div><div class="heading-actions"><button class="button button-primary" id="saveRules"><svg><use href="#i-check"/></svg> Save rules</button></div></div>
+          <div class="rules-layout"><section class="panel rules-panel"><div class="panel-heading"><div><h2>Default masking rules</h2><p>Applied before payloads are shown in the UI or exported.</p></div><span class="rule-count">5 active</span></div><div class="rule-list"><div class="rule-row"><span class="rule-grip">⠿</span><span class="rule-key"><code>email</code><small>Exact key · JSON</small></span><span class="mask-preview">m•••@example.com</span><label class="switch"><input type="checkbox" checked data-rule="email"><span></span></label></div><div class="rule-row"><span class="rule-grip">⠿</span><span class="rule-key"><code>phone</code><small>Exact key · JSON</small></span><span class="mask-preview">+1 ••• ••• 0184</span><label class="switch"><input type="checkbox" checked data-rule="phone"><span></span></label></div><div class="rule-row"><span class="rule-grip">⠿</span><span class="rule-key"><code>authorization</code><small>Header / key match</small></span><span class="mask-preview">Bearer ••••••••</span><label class="switch"><input type="checkbox" checked data-rule="authorization"><span></span></label></div><div class="rule-row"><span class="rule-grip">⠿</span><span class="rule-key"><code>access_token</code><small>Exact key · JSON</small></span><span class="mask-preview">••••••••••••</span><label class="switch"><input type="checkbox" checked data-rule="access_token"><span></span></label></div><div class="rule-row"><span class="rule-grip">⠿</span><span class="rule-key"><code>customerName</code><small>Exact key · JSON</small></span><span class="mask-preview">J•••• D••••</span><label class="switch"><input type="checkbox" checked data-rule="customerName"><span></span></label></div></div><button class="add-rule" id="addRule"><span>+</span> Add masking rule</button></section><aside class="panel rule-preview"><div class="panel-heading"><div><h2>Live preview</h2><p>Sample message payload</p></div><span class="preview-indicator"><i></i> MASKED</span></div><pre id="maskPreviewCode"></pre><div class="preview-foot"><svg><use href="#i-eye"/></svg> Masking is applied at render time</div></aside></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <input type="file" id="jsonImport" accept="application/json,.json" hidden>
+  <div class="modal-backdrop" id="replayModal" aria-hidden="true"><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="replayModalTitle"><button class="modal-close" data-close-modal aria-label="Close"><svg><use href="#i-x"/></svg></button><span class="modal-icon"><svg><use href="#i-rotate"/></svg></span><h2 id="replayModalTitle">Replay selected messages?</h2><p id="replayModalCopy">Copies go to configured destinations; original DLQ entries remain.</p><div class="modal-summary"><span>Selected messages</span><b id="modalSelectedCount">0</b></div><div class="modal-summary"><span>Destination</span><b id="modalDestination">Mapped destinations</b></div><div class="modal-warning"><span>!</span><span id="replayWarning">Confirm the configured destination. Replay is a copy, not a delete or move.</span></div><div class="modal-actions"><button class="button button-secondary" data-close-modal>Cancel</button><button class="button button-primary" id="confirmReplay"><svg><use href="#i-rotate"/></svg> Confirm replay</button></div></div></div>
+  <div class="drawer-backdrop" id="drawerBackdrop"></div><aside class="message-drawer" id="messageDrawer" aria-hidden="true"><div class="drawer-top"><span class="eyebrow"><span class="eyebrow-line"></span> MESSAGE INSPECTOR</span><button class="icon-button" id="closeDrawer" aria-label="Close inspector"><svg><use href="#i-x"/></svg></button></div><div id="drawerContent"></div></aside>
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
